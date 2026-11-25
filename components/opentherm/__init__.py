@@ -37,6 +37,7 @@ CONF_EXHAUST_TEMPERATURE = "exhaust_temperature"
 CONF_PRESSURE = "pressure"
 CONF_MODULATION = "modulation"
 CONF_HEATING_TARGET_TEMPERATURE = "heating_target_temperature"
+CONF_COMMANDED_MODULATION = "commanded_modulation"
 CONF_ROOM_TEMPERATURE = "room_temperature"
 CONF_ROOM_SETPOINT = "room_setpoint"
 CONF_HOT_WATER_CLIMATE = "hot_water_climate"
@@ -64,6 +65,8 @@ CONF_DROPPED_FRAMES = "dropped_frames"
 # Clamp configuration
 CONF_CLAMP_THRESHOLD = "clamp_threshold"
 CONF_CLAMP_RATIO = "clamp_ratio"
+CONF_CLAMP_THRESHOLD_M = "modulation_clamp_threshold"
+CONF_CLAMP_RATIO_M = "modulation_clamp_ratio"
 
 # Generate namespaces
 opentherm_ns = cg.esphome_ns.namespace("esphome::opentherm")
@@ -116,6 +119,11 @@ CONFIG_SCHEMA = cv.Schema({
         state_class=STATE_CLASS_MEASUREMENT,
     ),
     cv.Optional(CONF_MODULATION): sensor.sensor_schema(
+        unit_of_measurement=UNIT_PERCENT,
+        accuracy_decimals=1,
+        state_class=STATE_CLASS_MEASUREMENT,
+    ),
+    cv.Optional(CONF_COMMANDED_MODULATION): sensor.sensor_schema(
         unit_of_measurement=UNIT_PERCENT,
         accuracy_decimals=1,
         state_class=STATE_CLASS_MEASUREMENT,
@@ -208,6 +216,8 @@ CONFIG_SCHEMA = cv.Schema({
     }),
     cv.Optional(CONF_CLAMP_RATIO): cv.float_,
     cv.Optional(CONF_CLAMP_THRESHOLD): cv.float_,
+    cv.Optional(CONF_CLAMP_RATIO_M): cv.float_,
+    cv.Optional(CONF_CLAMP_THRESHOLD_M): cv.float_,
 
 }).extend(cv.COMPONENT_SCHEMA)
 
@@ -227,6 +237,11 @@ async def to_code(config):
         cg.add(var.set_clamp_ratio(config[CONF_CLAMP_RATIO]))
     if CONF_CLAMP_THRESHOLD in config:
         cg.add(var.set_clamp_threshold(config[CONF_CLAMP_THRESHOLD]))
+
+    if CONF_CLAMP_RATIO_M in config:
+        cg.add(var.set_clamp_ratio_modulation(config[CONF_CLAMP_RATIO_M]))
+    if CONF_CLAMP_THRESHOLD_M in config:
+        cg.add(var.set_clamp_threshold_modulation(config[CONF_CLAMP_THRESHOLD_M]))
 
 
 
@@ -254,7 +269,11 @@ async def to_code(config):
     if CONF_MODULATION in config:
         sens = await sensor.new_sensor(config[CONF_MODULATION])
         cg.add(var.set_modulation_sensor(sens))
-    
+
+    if CONF_COMMANDED_MODULATION in config:
+        sens = await sensor.new_sensor(config[CONF_COMMANDED_MODULATION])
+        cg.add(var.set_commanded_modulation_sensor(sens))
+
     if CONF_HEATING_TARGET_TEMPERATURE in config:
         sens = await sensor.new_sensor(config[CONF_HEATING_TARGET_TEMPERATURE])
         cg.add(var.set_heating_target_temperature_sensor(sens))

@@ -181,6 +181,9 @@ namespace esphome
       float heating_target_temp = (heating_target_temperature_sensor_ != nullptr || heating_water_climate_ != nullptr)
                                       ? getHeatingTargetTemperature()
                                       : NAN;
+      float commanded_modulation = commanded_modulation_sensor_ != nullptr 
+                                      ? getCommandedModulation()
+                                      : NAN;
       float hot_water_temp = hot_water_climate_ != nullptr ? getHotWaterTemperature() : NAN;
 
       if (external_temperature_sensor_ != nullptr && !std::isnan(ext_temperature))
@@ -203,6 +206,8 @@ namespace esphome
 
       if (heating_target_temperature_sensor_ != nullptr && !std::isnan(heating_target_temp) && heating_target_temp > 0)
         heating_target_temperature_sensor_->publish_state(heating_target_temp);
+      if (commanded_modulation_sensor_ != nullptr && !std::isnan(commanded_modulation))
+        commanded_modulation_sensor_->publish_state(commanded_modulation);
       if (room_temperature_sensor_ != nullptr && !std::isnan(cached_room_temp_.value))
         room_temperature_sensor_->publish_state(cached_room_temp_.value);
       if (room_setpoint_sensor_ != nullptr && !std::isnan(cached_room_setpoint_.value))
@@ -333,6 +338,11 @@ namespace esphome
     float OpenthermComponent::getHeatingTargetTemperature()
     {
       return getCachedOrFetch(cached_heating_target_, OpenThermMessageID::TSet);
+    }
+
+    float OpenthermComponent::getCommandedModulation()
+    {
+      return getCachedOrFetch(cached_max_modulation_, OpenThermMessageID::MaxRelModLevelSetting);
     }
 
     float OpenthermComponent::getReturnTemperature()
@@ -503,6 +513,30 @@ namespace esphome
           if (std::isnan(instance_->cached_room_temp_.value)) { ESP_LOGD(TAG, "Not clamping - no cached_room_temp_.value"); }
           if (std::isnan(instance_->clamp_threshold_)) { ESP_LOGD(TAG, "Not clamping - no clamp_threshold_"); }
           if (std::isnan(instance_->clamp_ratio_)) { ESP_LOGD(TAG, "Not clamping - no clamp_ratio_"); }
+        }
+      }
+      if (instance_->ot_->getMessageType(request) == OpenThermMessageType::WRITE_DATA &&
+          instance_->ot_->getDataID(request) == OpenThermMessageID::MaxRelModLevelSetting) {
+        if (!std::isnan(instance_->cached_room_setpoint_.value) &&
+            !std::isnan(instance_->cached_room_temp_.value) &&
+            !std::isnan(instance_->clamp_threshold_m_) &&
+            !std::isnan(instance_->clamp_ratio_m_)) {
+          float requested_mod = instance_->ot_->getFloat(request);
+          float room_error = instance_->cached_room_setpoint_.value - instance_->cached_room_temp_.value;
+          if (requested_mod > instance_->clamp_threshold_m_) {
+            float clamped_mod = std::min(requested_mod, instance_->clamp_threshold_m_ + (room_error * instance_->clamp_ratio_m_));
+            unsigned long orig_request = request;
+            unsigned long new_request = instance_->ot_->buildRequest(OpenThermMessageType::WRITE_DATA, OpenThermMessageID::TSet, instance_->ot_->temperatureToData(clamped_mod));
+            if (request != new_request && clamped_mod != instance_->cached_heating_target_.value) {
+              ESP_LOGD(TAG, "Clamped Modulation from %.1fp to %.1fp (room_error=%.1f°C); was 0x%08lX, now 0x%08lX", requested_mod, clamped_mod, room_error, orig_request, new_request);
+            }
+            request = new_request;
+          }
+        } else {
+          if (std::isnan(instance_->cached_room_setpoint_.value)) { ESP_LOGD(TAG, "Not clamping - no cached_room_setpoint.value"); }
+          if (std::isnan(instance_->cached_room_temp_.value)) { ESP_LOGD(TAG, "Not clamping modulation - no cached_room_temp_.value"); }
+          if (std::isnan(instance_->clamp_threshold_m_)) { ESP_LOGD(TAG, "Not clamping modulation - no clamp_threshold_"); }
+          if (std::isnan(instance_->clamp_ratio_)) { ESP_LOGD(TAG, "Not clamping modulation - no clamp_ratio_"); }
         }
       }
 
@@ -702,6 +736,7 @@ namespace esphome
           {OpenThermMessageID::TdhwSet, &OpenthermComponent::cached_dhw_target_, "DHW target"},
           {OpenThermMessageID::Tr, &OpenthermComponent::cached_room_temp_, "room temp"},
           {OpenThermMessageID::TrSet, &OpenthermComponent::cached_room_setpoint_, "room setpoint"},
+          {OpenThermMessageID::MaxRelModLevelSetting, &OpenthermComponent::cached_max_modulation_, "commanded modulation"},
       };
 
       for (const auto &spec : specs)

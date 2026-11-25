@@ -50,6 +50,7 @@ namespace esphome
       void set_pressure_sensor(sensor::Sensor *sensor) { pressure_sensor_ = sensor; }
       void set_modulation_sensor(sensor::Sensor *sensor) { modulation_sensor_ = sensor; }
       void set_heating_target_temperature_sensor(sensor::Sensor *sensor) { heating_target_temperature_sensor_ = sensor; }
+      void set_commanded_modulation_sensor(sensor::Sensor *sensor) { commanded_modulation_sensor_ = sensor; }
       void set_room_temperature_sensor(sensor::Sensor *sensor) { room_temperature_sensor_ = sensor; }
       void set_room_setpoint_sensor(sensor::Sensor *sensor) { room_setpoint_sensor_ = sensor; }
       void set_room_climate_external_sensor(sensor::Sensor *sensor) { room_climate_external_sensor_ = sensor; }
@@ -75,6 +76,8 @@ namespace esphome
       // Clamp setters
       void set_clamp_threshold(float t) { clamp_threshold_ = t; }
       void set_clamp_ratio(float t) { clamp_ratio_ = t; }
+      void set_clamp_threshold_modulation(float t) { clamp_threshold_m_ = t; }
+      void set_clamp_ratio_modulation(float t) { clamp_ratio_m_ = t; }
 
       // Climate registration
       void register_climate(OpenthermClimate *climate);
@@ -82,6 +85,7 @@ namespace esphome
       // OpenTherm functions
       float getExternalTemperature();
       float getHeatingTargetTemperature();
+      float getCommandedModulation();
       float getReturnTemperature();
       float getHotWaterTargetTemperature();
       float getHotWaterTemperature();
@@ -109,6 +113,8 @@ namespace esphome
 
       float clamp_threshold_{NAN};
       float clamp_ratio_{NAN};
+      float clamp_threshold_m_{NAN};
+      float clamp_ratio_m_{NAN};
 
       float pending_tset_write_{NAN};
       float pending_trset_write_{NAN};
@@ -133,6 +139,7 @@ namespace esphome
       sensor::Sensor *pressure_sensor_{nullptr};
       sensor::Sensor *modulation_sensor_{nullptr};
       sensor::Sensor *heating_target_temperature_sensor_{nullptr};
+      sensor::Sensor *commanded_modulation_sensor_{nullptr};
       sensor::Sensor *room_temperature_sensor_{nullptr};
       sensor::Sensor *room_setpoint_sensor_{nullptr};
       sensor::Sensor *room_climate_external_sensor_{nullptr};
@@ -199,6 +206,7 @@ namespace esphome
       CachedValue cached_pressure_;
       CachedValue cached_modulation_;
       CachedValue cached_heating_target_;
+      CachedValue cached_max_modulation_;
       CachedValue cached_dhw_temp_;
       CachedValue cached_dhw_target_;
       CachedValue cached_room_temp_;
