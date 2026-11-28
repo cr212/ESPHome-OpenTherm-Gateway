@@ -135,6 +135,12 @@ namespace esphome
       processSlave();
       fetchPendingValue();
       processSlave();
+      if (min_off_time_state_ == MinOffTimeState::WAITING) {
+        if (millis() - last_flame_off_with_ch_ > (min_off_time_seconds_ * 1000) ) {
+          ESP_LOGI(TAG, "MinOffTime: timed out -> READY");
+          min_off_time_state_ = MinOffTimeState::READY;
+        }
+      }
     }
 
     void OpenthermComponent::update()
@@ -568,6 +574,7 @@ namespace esphome
       if (msg_type == OpenThermMessageType::WRITE_DATA)
         instance_->logThermostatWrite(request);
 
+
       // Update status response (critical for binary sensors)
       if (id == OpenThermMessageID::Status && valid)
       {
@@ -589,11 +596,8 @@ namespace esphome
               instance_->last_flame_off_with_ch_ = millis();
             }
             break;
-          case MinOffTimeState::WAITING:
-            if (millis() - instance_->last_flame_off_with_ch_ > (instance_->min_off_time_seconds_ * 1000) ) {
-              ESP_LOGI(TAG, "MinOffTime: 0x%08lX -> 0x%08lX -> READY", request, response);
-              instance_->min_off_time_state_ = MinOffTimeState::READY;
-            }
+          case MinOffTimeState::WAITING: // handled in loop() - we may go a while without a STATUS message.
+            break;
         }
       }
 
