@@ -179,6 +179,7 @@ namespace esphome
 
       // Last status response
       static unsigned long last_status_response_;
+      static unsigned long last_upstream_status_request_;
 
       // Last intercepted response (set by processRequest, processed in loop)
       static unsigned long last_intercepted_response_;

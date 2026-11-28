@@ -11,6 +11,7 @@ namespace esphome
     // Initialize static members
     OpenthermComponent *OpenthermComponent::instance_ = nullptr;
     unsigned long OpenthermComponent::last_status_response_ = 0;
+    unsigned long OpenthermComponent::last_upstream_status_request_ = 0;
     unsigned long OpenthermComponent::last_intercepted_response_ = 0;
     OpenThermMessageID OpenthermComponent::last_intercepted_id_ = static_cast<OpenThermMessageID>(0);
     bool OpenthermComponent::has_new_intercepted_response_ = false;
@@ -137,10 +138,14 @@ namespace esphome
       processSlave();
       if (min_off_time_state_ == MinOffTimeState::WAITING) {
         if (millis() - last_flame_off_with_ch_ > (min_off_time_seconds_ * 1000) ) {
-          ESP_LOGI(TAG, "MinOffTime: timed out -> READY");
           min_off_time_state_ = MinOffTimeState::READY;
         }
+        unsigned long response = ot_->sendRequest(last_upstream_status_request_);
+        bool valid = ot_->isValidResponse(response);
+        ESP_LOGI(TAG, "MinOffTime: timed out -> READY 0x%08lX -> 0x%08lX valid = %i", last_upstream_status_request_, response, valid);
+        last_status_response_ = response;
       }
+
     }
 
     void OpenthermComponent::update()
@@ -549,6 +554,7 @@ namespace esphome
       }
 
       if (id == OpenThermMessageID::Status && msg_type == OpenThermMessageType::READ_DATA) {
+        instance_->last_upstream_status_request_ = request;
         bool enable_ch = instance_->min_off_time_state_ != MinOffTimeState::WAITING;
         if (!enable_ch) {
           uint16_t data = instance_->ot_->getUInt(request);
