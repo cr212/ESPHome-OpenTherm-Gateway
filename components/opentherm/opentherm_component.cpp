@@ -139,11 +139,11 @@ namespace esphome
       if (min_off_time_state_ == MinOffTimeState::WAITING) {
         if (millis() - last_flame_off_with_ch_ > (min_off_time_seconds_ * 1000) ) {
           min_off_time_state_ = MinOffTimeState::READY;
+          unsigned long response = ot_->sendRequest(last_upstream_status_request_);
+          bool valid = ot_->isValidResponse(response);
+          ESP_LOGI(TAG, "MinOffTime: timed out -> READY 0x%08lX -> 0x%08lX valid = %i", last_upstream_status_request_, response, valid);
+          last_status_response_ = response;
         }
-        unsigned long response = ot_->sendRequest(last_upstream_status_request_);
-        bool valid = ot_->isValidResponse(response);
-        ESP_LOGI(TAG, "MinOffTime: timed out -> READY 0x%08lX -> 0x%08lX valid = %i", last_upstream_status_request_, response, valid);
-        last_status_response_ = response;
       }
 
     }
