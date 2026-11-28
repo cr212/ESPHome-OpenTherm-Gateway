@@ -15,31 +15,32 @@ CONF_TYPE_RESETMINTIME = "reset_min_off_time"
 OpenthermResetButton = opentherm_ns.class_(
     "OpenthermResetButton", button.Button, cg.Component
 )
-OpenthermResetMinTimeButton = opentherm_ns.class_(
+ResetMinTime = opentherm_ns.class_(
     "ResetMinTime", button.Button, cg.Component
 )
 
-BUTTON_TYPES = {
-    CONF_TYPE_RESET: OpenthermResetButton,
-    CONF_TYPE_RESETMINTIME: OpenthermResetMinTimeButton,
-}
-
-
-
-CONFIG_SCHEMA = button.button_schema(
-    OpenthermResetButton,
-    icon=ICON_RESTART,
-).extend(
+_BASE_SCHEMA = cv.Schema(
     {
         cv.GenerateID(CONF_OPENTHERM_ID): cv.use_id(OpenthermComponent),
-        cv.Optional(CONF_TYPE, default=CONF_TYPE_RESET): cv.one_of(
-            *BUTTON_TYPES.keys(), lower=True),
-        }
+    }
 )
 
+CONFIG_SCHEMA = cv.typed_schema(
+    {
+        CONF_TYPE_RESET: button.button_schema(
+            OpenthermResetButton,
+            icon=ICON_RESTART,
+        ).extend(_BASE_SCHEMA),
+        CONF_TYPE_RESETMINTIME: button.button_schema(
+            ResetMinTime,
+            icon=ICON_RESTART,
+        ).extend(_BASE_SCHEMA),
+    },
+    key=CONF_TYPE,
+    default_type=CONF_TYPE_RESET,
+)
 
 async def to_code(config):
-    button_cls = BUTTON_TYPES[config[CONF_TYPE]]
     var = cg.new_Pvariable(config[CONF_ID])
     await button.register_button(var, config)
     await cg.register_component(var, config)
