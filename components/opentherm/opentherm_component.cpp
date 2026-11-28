@@ -490,9 +490,11 @@ namespace esphome
                  request, instance_->slave_ot_->statusToString(status), static_cast<unsigned>(instance_->dropped_frames_));
         return;
       }
+      OpenThermMessageID id = instance_->ot_->getDataID(request);
+      OpenThermMessageType msg_type = instance_->ot_->getMessageType(request);
 
-      if (instance_->ot_->getMessageType(request) == OpenThermMessageType::WRITE_DATA &&
-          instance_->ot_->getDataID(request) == OpenThermMessageID::TSet) {
+      if (msg_type == OpenThermMessageType::WRITE_DATA &&
+          id == OpenThermMessageID::TSet) {
         if (!std::isnan(instance_->cached_room_setpoint_.value) &&
             !std::isnan(instance_->cached_room_temp_.value) &&
             !std::isnan(instance_->clamp_threshold_) &&
@@ -515,8 +517,8 @@ namespace esphome
           if (std::isnan(instance_->clamp_ratio_)) { ESP_LOGD(TAG, "Not clamping - no clamp_ratio_"); }
         }
       }
-      if (instance_->ot_->getMessageType(request) == OpenThermMessageType::WRITE_DATA &&
-          instance_->ot_->getDataID(request) == OpenThermMessageID::MaxRelModLevelSetting) {
+      if (msg_type == OpenThermMessageType::WRITE_DATA &&
+          id == OpenThermMessageID::MaxRelModLevelSetting) {
         if (!std::isnan(instance_->cached_room_setpoint_.value) &&
             !std::isnan(instance_->cached_room_temp_.value) &&
             !std::isnan(instance_->clamp_threshold_m_) &&
@@ -540,6 +542,15 @@ namespace esphome
         }
       }
 
+      if (id == OpenThermMessageID::Status && msg_type == OpenThermMessageType::READ_DATA) {
+        bool enable_ch = instance_->min_off_time_state_ != MinOffTimeState::WAITING;
+        if (!enable_ch) {
+          uint16_t data = instance_->ot_->getUInt(request);
+          data &= ~(1ul << 8);
+          request = instance_->ot_->buildRequest(msg_type, id, data);
+        }
+      }
+
       unsigned long response = instance_->ot_->sendRequest(request);
       bool valid = instance_->ot_->isValidResponse(response);
 
@@ -553,8 +564,6 @@ namespace esphome
         instance_->slave_ot_->sendResponse(response);
       instance_->last_relay_ms_ = millis();
 
-      OpenThermMessageID id = instance_->ot_->getDataID(request);
-      OpenThermMessageType msg_type = instance_->ot_->getMessageType(request);
 
       if (msg_type == OpenThermMessageType::WRITE_DATA)
         instance_->logThermostatWrite(request);
@@ -563,6 +572,29 @@ namespace esphome
       if (id == OpenThermMessageID::Status && valid)
       {
         last_status_response_ = response;
+        bool is_flame_on = instance_->ot_->isFlameOn(last_status_response_);
+        bool is_central_heating_active = instance_->ot_->isCentralHeatingActive(last_status_response_);
+        bool is_hot_water_active = instance_->ot_->isHotWaterActive(last_status_response_);
+        switch(instance_->min_off_time_state_) {
+          case MinOffTimeState::READY:
+            if (is_central_heating_active && is_flame_on) {
+              ESP_LOGI(TAG, "MinOffTime: 0x%08lX -> 0x%08lX -> HEATING", request, response);
+              instance_->min_off_time_state_ = MinOffTimeState::HEATING;
+            }
+            break;
+          case MinOffTimeState::HEATING:
+            if (!is_flame_on && !is_hot_water_active) {
+              ESP_LOGI(TAG, "MinOffTime: 0x%08lX -> 0x%08lX -> WAITING", request, response);
+              instance_->min_off_time_state_ = MinOffTimeState::WAITING;
+              instance_->last_flame_off_with_ch_ = millis();
+            }
+            break;
+          case MinOffTimeState::WAITING:
+            if (millis() - instance_->last_flame_off_with_ch_ > (instance_->min_off_time_seconds_ * 1000) ) {
+              ESP_LOGI(TAG, "MinOffTime: 0x%08lX -> 0x%08lX -> READY", request, response);
+              instance_->min_off_time_state_ = MinOffTimeState::READY;
+            }
+        }
       }
 
       // Store response for processing in loop()

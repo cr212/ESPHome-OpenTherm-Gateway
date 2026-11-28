@@ -67,6 +67,7 @@ CONF_CLAMP_THRESHOLD = "clamp_threshold"
 CONF_CLAMP_RATIO = "clamp_ratio"
 CONF_CLAMP_THRESHOLD_M = "modulation_clamp_threshold"
 CONF_CLAMP_RATIO_M = "modulation_clamp_ratio"
+CONF_MIN_OFF_TIME = "min_off_time"
 
 # Generate namespaces
 opentherm_ns = cg.esphome_ns.namespace("esphome::opentherm")
@@ -218,6 +219,7 @@ CONFIG_SCHEMA = cv.Schema({
     cv.Optional(CONF_CLAMP_THRESHOLD): cv.float_,
     cv.Optional(CONF_CLAMP_RATIO_M): cv.float_,
     cv.Optional(CONF_CLAMP_THRESHOLD_M): cv.float_,
+    cv.Optional(CONF_MIN_OFF_TIME): cv.float_,
 
 }).extend(cv.COMPONENT_SCHEMA)
 
@@ -242,6 +244,9 @@ async def to_code(config):
         cg.add(var.set_clamp_ratio_modulation(config[CONF_CLAMP_RATIO_M]))
     if CONF_CLAMP_THRESHOLD_M in config:
         cg.add(var.set_clamp_threshold_modulation(config[CONF_CLAMP_THRESHOLD_M]))
+
+    if CONF_MIN_OFF_TIME in config:
+        cg.add(var.set_min_off_time(config[CONF_MIN_OFF_TIME]))
 
 
 

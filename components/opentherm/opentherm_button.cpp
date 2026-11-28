@@ -30,5 +30,19 @@ namespace esphome
       }
     }
 
+    void ResetMinTime::press_action()
+    {
+      ESP_LOGI(TAG, "Reset min time button pressed");
+
+      if (parent_ != nullptr)
+      {
+        parent_->resetMinTime();
+      }
+      else
+      {
+        ESP_LOGE(TAG, "No parent component set for reset min time button");
+      }
+    }
+
   } // namespace opentherm
 } // namespace esphome

@@ -19,6 +19,12 @@ namespace esphome
       HEATING_WATER,
       ROOM
     };
+    enum class MinOffTimeState
+    {
+      READY,
+      HEATING,
+      WAITING
+    };
 
     // Define constants in the namespace for easier access
     constexpr auto HOT_WATER = ClimateType::HOT_WATER;
@@ -79,6 +85,8 @@ namespace esphome
       void set_clamp_threshold_modulation(float t) { clamp_threshold_m_ = t; }
       void set_clamp_ratio_modulation(float t) { clamp_ratio_m_ = t; }
 
+      void set_min_off_time(float t) { min_off_time_seconds_ = t; }
+
       // Climate registration
       void register_climate(OpenthermClimate *climate);
 
@@ -98,6 +106,7 @@ namespace esphome
 
       // Boiler lockout reset (BLOR command)
       bool sendBoilerReset();
+      void resetMinTime() { min_off_time_state_ = MinOffTimeState::READY; }
 
       // Process OpenTherm requests - needs to be static for the interrupt handler
       static void processRequest(unsigned long request, OpenThermResponseStatus status);
@@ -115,6 +124,8 @@ namespace esphome
       float clamp_ratio_{NAN};
       float clamp_threshold_m_{NAN};
       float clamp_ratio_m_{NAN};
+
+      unsigned long min_off_time_seconds_{300};
 
       float pending_tset_write_{NAN};
       float pending_trset_write_{NAN};
@@ -230,6 +241,9 @@ namespace esphome
       const unsigned long MIN_FETCH_INTERVAL_{5000};  // Minimum 5s between fetch requests for same sensor
       const unsigned long FETCH_WINDOW_{200};  // Own reads start at most 200ms after a relayed thermostat frame
       const unsigned long THERMOSTAT_SILENT_{3000};  // No thermostat traffic for 3s: read without waiting
+
+      unsigned long last_flame_off_with_ch_{0};
+      MinOffTimeState min_off_time_state_{MinOffTimeState::READY};
 
       // Returns cached value; queues a boiler read if stale (sent later by fetchPendingValue)
       float getCachedOrFetch(CachedValue &cache, OpenThermMessageID msg_id);

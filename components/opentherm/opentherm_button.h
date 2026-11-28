@@ -19,5 +19,15 @@ namespace esphome
       OpenthermComponent *parent_{nullptr};
     };
 
+    class ResetMinTime : public button::Button, public Component
+    {
+    public:
+      void set_parent(OpenthermComponent *parent) { parent_ = parent; }
+
+    protected:
+      void press_action() override;
+      OpenthermComponent *parent_{nullptr};
+    };
+
   } // namespace opentherm
 } // namespace esphome
